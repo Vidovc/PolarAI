@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PolarAI Project</title>
-<meta name="claude:search" content="A project page explaining PolarAI, a personal AI coaching setup that syncs wearable, gym and nutrition data into a Supabase database every morning. It shows the data pipeline as a diagram, how each sync works, the database tables, a chart of sync reliability over time and the problems solved while building it. Similar to a developer case study or build log.">
+<meta name="claude:search" content="A project page explaining PolarAI, a personal AI coaching setup that plans workouts, checks lifestyle balance and flags unusual health metrics. It syncs wearable, gym and nutrition data into a Supabase database every morning, and shows the data pipeline as a diagram, how each sync works, the database tables, a chart of sync reliability over time and the problems solved while building it. Similar to a developer case study or build log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -67,11 +67,11 @@ pre,.scroll{overflow-x:auto}
 </style>
 <header class="band top">
  <div class="wrap">
-  <nav class="nav"><b>PolarAI</b><div class="links"><a href="#pipeline">Pipeline</a><a href="#sync">How it syncs</a><a href="#data">Data</a><a href="#health">Sync health</a><a href="#problems">Problems solved</a><a href="#next">Next</a></div></nav>
+  <nav class="nav"><b>PolarAI</b><div class="links"><a href="#why">What it does</a><a href="#pipeline">Pipeline</a><a href="#sync">How it syncs</a><a href="#data">Data</a><a href="#health">Sync health</a><a href="#problems">Problems solved</a><a href="#next">Next</a></div></nav>
   <div class="hero">
    <div>
     <h1>A personal coach that reads my wearable every morning</h1>
-    <p>PolarAI pulls sleep, recovery, activity, workouts and nutrition from three apps into one database before I wake up, so Claude can coach me on real numbers instead of guesses.</p>
+    <p>PolarAI pulls sleep, recovery, activity, workouts and nutrition from three apps into one database before I wake up. Claude then uses months of that history to plan my workouts, keep my lifestyle balanced, suggest fixes and warn me when something like my HRV looks unusual.</p>
    </div>
    <div class="stats">
     <div class="stat"><div class="n">08:00</div><div class="l">daily automatic sync (Ljubljana time)</div></div>
@@ -122,6 +122,67 @@ pre,.scroll{overflow-x:auto}
    <div class="tall">
     <div class="node"><b>Postgres, 14 tables</b><span>Sleep, recovery, activity, cardio load, SleepWise, workouts, sets, nutrition, body</span></div>
     <div class="node"><b>Claude, PolarAI project</b><span>Queries the tables live and coaches on sleep, training and food</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.why{padding-top:clamp(36px,5vw,72px)}
+.whyhead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 56px;align-items:start}
+.goals{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.goal{background:var(--red);color:#fff;font-weight:600;font-size:15px;padding:6px 14px;border-radius:99px}
+.uses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:28px}
+.use{border-top:3px solid var(--red);padding-top:12px}
+.use h3{font-size:26px}
+.use p{font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font-size:13.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.memo{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:18px 20px;font-size:15.5px}
+.memo h4{margin:0 0 8px;font:700 22px/1.1 "Barlow Condensed",Barlow,sans-serif}
+.memo ul{margin:0;padding-left:18px}
+.memo li{margin-bottom:6px}
+.memo .flag{color:var(--red);font-weight:600}
+.memo small{display:block;color:var(--mute);margin-top:10px;font-size:13px}
+@media(max-width:820px){.whyhead,.uses{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.use h3{font-size:23px}.uses{gap:22px}.memo{padding:14px 16px;font-size:15px}}
+</style>
+<section class="band why" id="why">
+ <div class="wrap">
+  <div class="whyhead">
+   <div>
+    <h2>What it does for me</h2>
+    <p>The data is only half of it. Claude has direct access to every table, so it can look back over months of my own logs and coach me on what to do next, the way a personal trainer with a perfect memory would.</p>
+    <p>Since starting at the Faculty of Electrical Engineering I study far more than ever, so the coaching is built around two goals that pull on the same sleep and energy:</p>
+    <div class="goals"><span class="goal">Maximum muscle growth</span><span class="goal">Best focus for studying</span></div>
+   </div>
+   <div class="memo" aria-label="Example of a morning check-in">
+    <h4>Morning check-in</h4>
+    <ul>
+     <li>Slept 7 h 40 min, recharge OK. Today is Pull day: add 2.5 kg on rows, keep the last set at RPE 8.</li>
+     <li class="flag">HRV is clearly below your 30-day average for the third morning in a row, and resting HR is up. Keep today's session lighter and protect the 23:00 bedtime.</li>
+     <li>Protein was under target on 4 of the last 7 days. Add one high-protein snack.</li>
+    </ul>
+    <small>Example of the kind of note Claude writes; the wording and numbers here are illustrative.</small>
+   </div>
+  </div>
+  <div class="uses">
+   <div class="use">
+    <h3>Plans my next workout</h3>
+    <p>Every day a scheduled Claude task reads yesterday's Hevy session and Polar data, compares it with my past records (PRs, drops in strength) and suggests the next Push, Pull or Legs session with weight × rep targets, adjusted for how well I recovered. It all arrives as one daily message, together with everything below.</p>
+   </div>
+   <div class="use">
+    <h3>Checks how balanced my life is</h3>
+    <p>It looks at the whole picture at once: sleep against my 23:00–07:00 window, training load against recovery, calories and protein against my targets, weight trend, steps and the weekend runs. Not just "did I train", but whether training, food, sleep and study are working together.</p>
+   </div>
+   <div class="use">
+    <h3>Suggests fixes when something is off</h3>
+    <p>When a pattern goes the wrong way, like late bedtimes before exam weeks, too little protein for growth or a load that recovery can't keep up with, Claude names the cause from the data and gives one concrete change instead of generic advice.</p>
+   </div>
+   <div class="use">
+    <h3>Tells me when something is unusual</h3>
+    <p>Because it knows my normal ranges from months of history, any metric that breaks from them is called out in that same daily message, right next to the gym plan, often before I would notice it myself: an HRV drop, a rising resting heart rate or a run of poor sleep. These are the day-to-day metrics it watches:</p>
+    <div class="chips"><span class="chip">HRV</span><span class="chip">Resting HR</span><span class="chip">ANS charge</span><span class="chip">Nightly Recharge</span><span class="chip">Breathing rate</span><span class="chip">Sleep score</span><span class="chip">Sleep timing</span><span class="chip">Deep and REM sleep</span><span class="chip">Cardio load ratio</span><span class="chip">Steps</span><span class="chip">Calories vs budget</span><span class="chip">Protein</span><span class="chip">Bodyweight trend</span><span class="chip">Training volume</span></div>
    </div>
   </div>
  </div>
