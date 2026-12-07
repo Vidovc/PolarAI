@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolarAI Project</title>
+<meta name="claude:search" content="A project page explaining PolarAI, a personal AI coaching setup that syncs wearable, gym and nutrition data into a Supabase database every morning. It shows the data pipeline as a diagram, how each sync works, the database tables, a chart of sync reliability over time and the problems solved while building it. Similar to a developer case study or build log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday build log, proud but exact
+   IDEA a training-watch summary screen: big condensed numbers, heart-rate red, one route of data
+   PICTURE the pipeline from wrist, gym and plate into one database and a coach; later a sync-health bar chart
+   COLOUR heart-rate red band, white ground, graphite ink, recovery green only for "success"
+   TYPE Barlow Condensed for figures and titles, Barlow for text
+   LAYOUT red band with title + figures, pipeline full width under it; sections in two columns, stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121013);--ink:light-dark(#1b1a1d,#efeaec);--mute:light-dark(#5d5a61,#a9a3a8);--red:#d8232f;--redink:#fff;--panel:light-dark(#f5f3f4,#1d1a1e);--line:light-dark(#e2dee0,#332e33);--ok:light-dark(#1f8a4c,#3fbf73);--warn:light-dark(#e3a21a,#e8b23f);--err:var(--red)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h2{font-size:clamp(32px,4.2vw,46px);margin-bottom:14px}
+h3{font-size:24px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+code{font:14px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:var(--redink);padding-bottom:0}
+.nav{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;font-weight:600;margin-bottom:clamp(24px,4vw,48px)}
+.nav b{font-family:"Barlow Condensed";font-size:26px;margin-right:auto}
+.nav a{text-decoration:none;opacity:.9;padding:10px 0}
+.nav a:hover{opacity:1;text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.hero h1{font-size:clamp(40px,6vw,72px)}
+.hero p{font-size:18px;margin-top:16px;max-width:52ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:18px 24px}
+.stat .n{font-family:"Barlow Condensed";font-weight:700;font-size:clamp(40px,5vw,58px);line-height:1;white-space:nowrap}
+.stat .l{font-size:14px;opacity:.9;line-height:1.3}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band top">
+ <div class="wrap">
+  <nav class="nav"><b>PolarAI</b><a href="#pipeline">Pipeline</a><a href="#sync">How it syncs</a><a href="#data">Data</a><a href="#health">Sync health</a><a href="#problems">Problems solved</a><a href="#next">Next</a></nav>
+  <div class="hero">
+   <div>
+    <h1>A personal coach that reads my wearable every morning</h1>
+    <p>PolarAI pulls sleep, recovery, activity, workouts and nutrition from three apps into one database before I wake up, so Claude can coach me on real numbers instead of guesses.</p>
+   </div>
+   <div class="stats">
+    <div class="stat"><div class="n">08:00</div><div class="l">daily automatic sync (Ljubljana time)</div></div>
+    <div class="stat"><div class="n">3</div><div class="l">data sources: Polar Loop, Hevy, Lose It</div></div>
+    <div class="stat"><div class="n">14</div><div class="l">database tables</div></div>
+    <div class="stat"><div class="n">~4,900</div><div class="l">rows, nutrition back to April 2023</div></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<style>
+.pipe{background:var(--red);padding-top:clamp(28px,4vw,48px)}
+.board{background:var(--bg);border-radius:14px 14px 0 0;padding:clamp(18px,3vw,36px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 34px;position:relative}
+.col h3{font-size:15px;font-family:Barlow;font-weight:600;color:var(--mute);margin-bottom:12px;letter-spacing:0}
+.node{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.node b{display:block;font-family:"Barlow Condensed";font-size:21px;line-height:1.1}
+.node span{font-size:14px;color:var(--mute);line-height:1.35;display:block;margin-top:2px}
+.node.hot{background:var(--red);color:#fff;border-color:var(--red)}
+.node.hot span{color:#ffe1e3}
+.col:not(:last-child) .node::after{content:"";position:absolute;right:-35px;top:50%;width:34px;border-top:2px solid var(--red)}
+.col:not(:last-child) .node::before{content:"";position:absolute;right:-36px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--red);border-right:0}
+.pulse{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--red);top:50%;right:-34px;margin-top:-4px;animation:run 2.4s linear infinite}
+@keyframes run{from{transform:translateX(0);opacity:0}15%{opacity:1}to{transform:translateX(28px);opacity:0}}
+.tall{display:flex;flex-direction:column;justify-content:center;height:calc(100% - 30px)}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr);gap:4px}.col:not(:last-child) .node::after,.col:not(:last-child) .node::before,.pulse{display:none}.col:not(:last-child)::after{content:"↓";display:block;text-align:center;color:var(--red);font-size:26px;line-height:1;margin:-2px 0 10px}.tall{height:auto}}
+</style>
+<section class="pipe" id="pipeline">
+ <div class="wrap board" aria-label="Data pipeline diagram">
+  <div class="col"><h3>Where data is born</h3>
+   <div class="node"><b>Polar Loop</b><span>Screenless band: sleep, HRV, recharge, steps, runs</span><i class="pulse"></i></div>
+   <div class="node"><b>Hevy</b><span>Every gym set: exercise, kg, reps, RPE</span><i class="pulse"></i></div>
+   <div class="node"><b>Lose It</b><span>Every meal and weigh-in, logged for almost 3 years</span><i class="pulse"></i></div>
+  </div>
+  <div class="col"><h3>How it leaves the app</h3>
+   <div class="node"><b>Polar AccessLink API</b><span>6 endpoints, OAuth token</span></div>
+   <div class="node"><b>Hevy API v1</b><span>Paged workouts, API key</span></div>
+   <div class="node"><b>Daily email → Make</b><span>Report mailed to a Make mailhook, parsed and forwarded</span></div>
+  </div>
+  <div class="col"><h3>Supabase edge functions</h3>
+   <div class="tall">
+    <div class="node hot"><b>polar-sync</b><span>Cron 07:00 UTC. Fetches Polar and Hevy, maps fields, upserts, writes a sync log</span></div>
+    <div class="node hot"><b>loseit-ingest</b><span>Token-checked webhook. Writes daily totals, foods and weight</span></div>
+   </div>
+  </div>
+  <div class="col"><h3>Where it's used</h3>
+   <div class="tall">
+    <div class="node"><b>Postgres, 14 tables</b><span>Sleep, recovery, activity, cardio load, SleepWise, workouts, sets, nutrition, body</span></div>
+    <div class="node"><b>Claude, PolarAI project</b><span>Queries the tables live and coaches on sleep, training and food</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.steps .t{font-family:"Barlow Condensed";font-weight:700;font-size:24px;color:var(--red);white-space:nowrap;line-height:1.2}
+.steps p{margin:0;font-size:16px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0 0;font-size:13.5px;line-height:1.5}
+pre code{font-size:13.5px;overflow-wrap:normal}
+.copy{float:right;font:600 14px Barlow;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="sync">
+ <div class="wrap">
+  <h2>Two syncs run on their own every day</h2>
+  <p class="mute">Nothing needs a tap from me. The wearable and gym data are pulled on a schedule; the nutrition data is pushed by email because Lose It has no public API.</p>
+  <div class="two" style="margin-top:22px">
+   <div>
+    <h3>Polar + Hevy pull</h3>
+    <ol class="steps">
+     <li><span class="t">07:00</span><p>A <code>pg_cron</code> job inside Supabase calls the <code>polar-sync</code> edge function (07:00 UTC, 08:00 in Ljubljana).</p></li>
+     <li><span class="t">Auth</span><p>The function only runs if the caller presents the service key or a manual sync secret, so I can also trigger it by hand.</p></li>
+     <li><span class="t">Fetch</span><p>Six Polar endpoints (sleep, nightly recharge, activity, exercises, cardio load, SleepWise alertness) plus every Hevy workout page.</p></li>
+     <li><span class="t">Map</span><p>Seconds become minutes, ISO durations like <code>PT1H12M</code> become numbers, nested heart-rate and load objects are flattened, Hevy sets get a stable id and each workout's volume in kg.</p></li>
+     <li><span class="t">Upsert</span><p>Rows are upserted on <code>date</code> or <code>id</code>, so re-running a day never creates duplicates. Sets go in chunks of 500.</p></li>
+     <li><span class="t">Log</span><p>Each source runs in its own try/catch. The run is logged as success, partial or error, with every error message kept.</p></li>
+    </ol>
+   </div>
+   <div>
+    <h3>Lose It push</h3>
+    <ol class="steps">
+     <li><span class="t">Night</span><p>Lose It emails its daily report, with a spreadsheet of the day attached.</p></li>
+     <li><span class="t">Make</span><p>The email lands in a Make mailhook. A scenario parses it and POSTs the data to <code>loseit-ingest</code>.</p></li>
+     <li><span class="t">Check</span><p>The function rejects any request without the right ingest token in its header.</p></li>
+     <li><span class="t">Write</span><p>One row per day in <code>nutrition_daily</code> (calories, budget, macros, fibre, sodium, weight) and one row per food in <code>nutrition_items</code>, grouped by meal.</p></li>
+     <li><span class="t">Trigger</span><p>A database trigger copies the day's weight into <code>body_metrics</code>, so weight lives in one place for every chart.</p></li>
+    </ol>
+    <pre><button class="copy" type="button" data-copy="c1">Copy</button><code id="c1">const status =
+  errors.length === 0 ? "success"
+  : errors.length &lt; 6 ? "partial"
+  : "error";
+await writeSyncLog(supabase, { run_at, status, details });</code></pre>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.data{background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code{font-size:13.5px}
+.src{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
+</style>
+<section class="band data" id="data">
+ <div class="wrap two">
+  <div>
+   <h2>Fourteen tables, one source of truth</h2>
+   <p>Every metric has its own table keyed by date, so Claude can join sleep against training, or calories against weight, in a single query.</p>
+   <p>The nutrition history is the oldest part. Polar's API only returns recent data, but the Lose It full export let me backfill 1,281 days of daily totals and 463 weigh-ins going back to 2023. Days under 300 kcal were skipped as half-logged.</p>
+   <p class="mute">Row counts as of 7 December 2026.</p>
+  </div>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Table</th><th>What's in it</th><th>Source</th><th class="n">Rows</th></tr></thead>
+    <tbody id="tbl"></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<style>
+.chart{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:3px;align-items:end;height:220px;margin-top:20px;border-bottom:1px solid var(--ink);position:relative}
+.wk{display:flex;flex-direction:column-reverse;height:100%;justify-content:flex-start}
+.wk i{display:block;width:100%}
+.wk .s{background:var(--ok)}.wk .p{background:var(--warn)}.wk .e{background:var(--err)}
+.axis{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:3px;font-size:13px;color:var(--mute);margin-top:6px}
+.axis span{white-space:nowrap;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.note{position:absolute;right:0;top:0;font-size:14px;background:var(--bg);padding:2px 0 2px 8px;max-width:15em;line-height:1.3;text-align:right}
+.big{font-family:"Barlow Condensed";font-weight:700;font-size:clamp(48px,6vw,72px);line-height:1;color:var(--ok)}
+</style>
+<section class="band" id="health">
+ <div class="wrap two">
+  <div>
+   <h2>One bug turned 131 runs yellow; the fix turned them green</h2>
+   <p>Each bar is one week of sync runs since the first sync on 15 June. Yellow means the run finished but at least one source failed. From late June the SleepWise step failed almost every day, until the fix on 22 November.</p>
+   <div class="big" id="since"></div>
+   <p class="mute" style="margin-top:6px">successful runs in a row since the SleepWise fix</p>
+  </div>
+  <div>
+   <div class="chart" id="chart" role="img" aria-label="Weekly sync runs by status, June to December 2026"><div class="note">22 Nov: SleepWise dedupe shipped (v15)</div></div>
+   <div class="axis" id="axis"></div>
+   <div class="legend"><span><i style="background:var(--ok)"></i>Success</span><span><i style="background:var(--warn)"></i>Partial</span><span><i style="background:var(--err)"></i>Error</span><span class="mute">188 runs total</span></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.probs{background:var(--panel)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.card h3{font-size:25px}
+.card dl{margin:10px 0 0;display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:6px 12px;font-size:15.5px}
+.card dt{font-weight:600;color:var(--red)}
+.card dd{margin:0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band probs" id="problems">
+ <div class="wrap">
+  <h2>Problems I hit, and how I got past them</h2>
+  <p class="mute">Every one of these came straight out of the sync log, which is why it logs every error message.</p>
+  <div class="grid" id="cards" style="margin-top:22px"></div>
+ </div>
+</section>
+
+<style>
+.next ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px 28px}
+.next li{border-top:3px solid var(--red);padding-top:10px}
+.next li b{font-family:"Barlow Condensed";font-size:22px;display:block;line-height:1.15;margin-bottom:4px}
+footer{background:var(--red);color:#fff;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+</style>
+<section class="band next" id="next">
+ <div class="wrap">
+  <h2>What I'm building next</h2>
+  <ul>
+   <li><b>A Whoop-style iPhone web app</b>Polar, Hevy, macros and weight on one screen: trends, averages and what to improve. In the design-concept stage.</li>
+   <li><b>Hardening security</b>Rotating the manual sync secret and adding row-level security policies to the older Polar and Hevy tables.</li>
+   <li><b>Lighter Hevy sync</b>Fetching only workouts changed since the last run, instead of every page, to stay well under the rate limit.</li>
+   <li><b>Better run detection</b>Tagging runs properly from duration and heart rate, since the Loop stores them as "OTHER".</li>
+  </ul>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap"><span>PolarAI, built by Vid Cankar with Claude, Supabase and Make.</span><span>Electrical engineering student, Ljubljana</span></div>
+</footer>
+
+<script>
+{
+const tables=[
+["sleep_records","Nightly sleep score, stages, interruptions, times","Polar",165],
+["recovery_records","Nightly Recharge: ANS charge, HRV, resting HR, breathing","Polar",165],
+["daily_activity_records","Steps, calories, active time, activity score","Polar",179],
+["exercise_records","Each Polar session: sport, duration, HR, load","Polar",215],
+["cardio_load_records","Daily strain, tolerance and load ratio","Polar",175],
+["sleepwise_records","Predicted alertness by hour, one row per night","Polar",89],
+["hevy_workouts","Each gym session with duration and total volume","Hevy",97],
+["hevy_sets","Every set: exercise, kg, reps, RPE","Hevy",1531],
+["nutrition_daily","Calories, budget, macros, fibre, sodium, weight","Lose It",1309],
+["nutrition_items","Each logged food by meal","Lose It",276],
+["body_metrics","Weigh-ins and body-fat history","Lose It",492],
+["nutrition_log","Early meals logged by chat","Manual",5],
+["nutrition_targets","Calorie and protein targets","Manual",1],
+["sync_logs","Status and errors of every sync run","System",188]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("tbl").innerHTML=tables.map(t=>`<tr><td data-l="Table"><code>${esc(t[0])}</code></td><td data-l="What">${esc(t[1])}</td><td data-l="Source"><span class="src">${esc(t[2])}</span></td><td class="n" data-l="Rows">${t[3].toLocaleString("en-US")}</td></tr>`).join("");
+
+const weeks=[["06-15",15,1,0],["06-22",5,2,0],["06-29",0,7,0],["07-06",0,8,0],["07-13",0,8,0],["07-20",0,7,0],["07-27",0,7,0],["08-03",0,7,0],["08-10",0,7,0],["08-17",0,7,0],["08-24",0,7,0],["08-31",0,7,0],["09-07",0,7,0],["09-14",7,0,0],["09-21",6,0,1],["09-28",4,3,0],["10-05",0,7,0],["10-12",0,7,0],["10-19",0,7,0],["10-26",0,7,0],["11-02",0,6,1],["11-09",0,7,0],["11-16",2,6,0],["11-23",7,0,0],["11-30",7,0,0],["12-07",1,0,0]];
+const max=16,mon=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ch=document.getElementById("chart");
+ch.insertAdjacentHTML("beforeend",weeks.map(w=>`<div class="wk" title="Week of ${w[0]}: ${w[1]} success, ${w[2]} partial, ${w[3]} error">${w[1]?`<i class="s" style="height:${w[1]/max*100}%"></i>`:""}${w[2]?`<i class="p" style="height:${w[2]/max*100}%"></i>`:""}${w[3]?`<i class="e" style="height:${w[3]/max*100}%"></i>`:""}</div>`).join(""));
+let last="";
+document.getElementById("axis").innerHTML=weeks.map(w=>{const m=mon[+w[0].slice(0,2)-1];const show=m!==last;last=m;return `<span>${show?m:""}</span>`}).join("");
+document.getElementById("since").textContent="16 / 16";
+
+const cards=[
+["SleepWise sent the same night twice","For five months most runs ended \"partial\" with ON CONFLICT DO UPDATE command cannot affect row a second time. Polar returns several alertness entries per night: the main sleep, naps, history and predictions.","Before the upsert, entries are now grouped by date and ranked: primary sleep beats a nap, history beats a prediction, valid beats an estimate, then the longest sleep wins. One row per night goes in."],
+["Polar only remembers recent days","The API returns a short recent window, so anything not synced in time is gone. SleepWise data from early to late October was lost while the bug above was blocking it.","That is the reason for the daily cron and the upsert-everything design. For nutrition I sidestepped the limit entirely with a full Lose It export: 1,281 days and 463 weigh-ins imported in one go."],
+["Lose It has no API","There was no official way to read my food log from code.","Lose It's daily email report became the API. Make receives the email, parses the attached spreadsheet and posts it to a token-protected edge function, and a trigger keeps weight in sync."],
+["One failing source killed the whole run","Polar has gone down with 503 errors and Hevy has answered 429 Too Many Requests. In an all-or-nothing sync, one bad endpoint would lose every other metric for the day.","Each of the seven sources runs in its own try/catch. A run with one failure still saves the rest and is logged as partial with the exact message. Hevy's 429s have not come back since 2 September."],
+["Runs show up as \"OTHER\"","The Polar Loop stores my runs with sport = OTHER, not RUNNING, so a simple filter misses them.","Runs are identified from their shape instead: roughly 40 to 50 minutes at an average heart rate around 160."],
+["Messy formats from three apps","Polar mixes seconds, ISO 8601 durations and nested objects; Hevy nests sets inside exercises inside workouts.","Small mapping functions convert everything to minutes and flat columns, and each Hevy set gets a stable id built from workout, exercise and set index, so re-syncing never duplicates a set."]];
+document.getElementById("cards").innerHTML=cards.map(c=>`<article class="card"><h3>${esc(c[0])}</h3><dl><dt>Problem</dt><dd>${esc(c[1])}</dd><dt>Fix</dt><dd>${esc(c[2])}</dd></dl></article>`).join("");
+
+document.addEventListener("click",e=>{const b=e.target.closest(".copy");if(!b)return;const t=document.getElementById(b.dataset.copy).textContent;try{navigator.clipboard.writeText(t).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1500)},()=>{b.textContent="Select to copy"})}catch(err){b.textContent="Select to copy"}});
+}
+</script>
+</body>
+</html>
